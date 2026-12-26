@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user profile and studio preferences stored per Google-authenticated account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Optional user email address." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "preferredLanguage": { "type": "string", "description": "Default narration and subtitle language." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "CartoonProject": {
+      "title": "Cartoon Project",
+      "description": "A saved WildToon AI cartoon project containing settings, prompt or script, and storyboard scenes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Project title." },
+        "synopsis": { "type": "string", "description": "Brief story summary." },
+        "prompt": { "type": "string", "description": "User video description prompt." },
+        "originalScript": { "type": "string", "description": "Preserved original user script." },
+        "mode": { "type": "string", "enum": ["PROMPT", "SCRIPT"], "description": "Creation mode." },
+        "style": { "type": "string", "description": "Animation style." },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"], "description": "Output aspect ratio." },
+        "resolution": { "type": "string", "enum": ["HD", "FULL_HD"], "description": "Output resolution." },
+        "targetDurationSec": { "type": "integer", "description": "Target duration in seconds." },
+        "language": { "type": "string", "description": "Narration and subtitle language." },
+        "voiceStyle": { "type": "string", "description": "Selected voice profile." },
+        "musicMood": { "type": "string", "description": "Background music mood." },
+        "environmentSound": { "type": "string", "description": "Ambient sound layer." },
+        "status": { "type": "string", "enum": ["DRAFT", "STORYBOARD_READY", "EXPORTED"], "description": "Project status." },
+        "characterNames": { "type": "array", "description": "Selected animal character names (max 12)." },
+        "backgroundCategory": { "type": "string", "description": "Environment category." },
+        "backgroundName": { "type": "string", "description": "Primary environment name." },
+        "timeOfDay": { "type": "string", "description": "Time of day lighting." },
+        "weather": { "type": "string", "description": "Weather condition." },
+        "subtitlesEnabled": { "type": "boolean", "description": "Whether subtitles are displayed." },
+        "sampleArtworkKey": { "type": "string", "description": "Optional bundled artwork key." },
+        "scenes": { "type": "array", "description": "Ordered storyboard scenes (max 20)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "title", "synopsis", "prompt", "originalScript", "mode",
+        "style", "aspectRatio", "resolution", "targetDurationSec", "language",
+        "voiceStyle", "musicMood", "environmentSound", "status", "characterNames",
+        "backgroundCategory", "backgroundName", "timeOfDay", "weather",
+        "subtitlesEnabled", "scenes", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedCharacter": {
+      "title": "Saved Animal Character",
+      "description": "Custom animal character created and saved by the user for consistent reuse across scenes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Character name." },
+        "species": { "type": "string", "description": "Animal species." },
+        "colorHex": { "type": "string", "description": "Primary fur/coat hex color." },
+        "outfit": { "type": "string", "description": "Clothing description." },
+        "accessory": { "type": "string", "description": "Accessories description." },
+        "personality": { "type": "string", "description": "Character personality traits." },
+        "voiceGender": { "type": "string", "enum": ["MALE", "FEMALE", "ANIMAL"], "description": "Voice category." },
+        "voiceStyle": { "type": "string", "description": "Voice tone style." },
+        "voicePitch": { "type": "number", "description": "TTS voice pitch multiplier." },
+        "appearancePrompt": { "type": "string", "description": "Prompt preserving character visual consistency." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "name", "species", "colorHex", "outfit", "accessory",
+        "personality", "voiceGender", "voiceStyle", "voicePitch",
+        "appearancePrompt", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedBackground": {
+      "title": "Saved Environment Background",
+      "description": "Custom or AI-designed environmental background saved by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Environment title." },
+        "category": { "type": "string", "enum": ["NATURAL", "HUMAN", "FANTASY", "CUSTOM"], "description": "Category." },
+        "description": { "type": "string", "description": "Visual environment description." },
+        "timeOfDay": { "type": "string", "description": "Time of day." },
+        "weather": { "type": "string", "description": "Weather condition." },
+        "accentColorHex": { "type": "string", "description": "Card accent hex color." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "name", "category", "description", "timeOfDay",
+        "weather", "accentColorHex", "createdAt", "updatedAt"
+      ]
+    },
+    "ExportRecord": {
+      "title": "Export Record",
+      "description": "History entry for exported storyboards, scripts, or queued video packages.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Associated project document ID." },
+        "projectTitle": { "type": "string", "description": "Project title at export time." },
+        "formatLabel": { "type": "string", "description": "Human-readable format label." },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"], "description": "Aspect ratio." },
+        "resolution": { "type": "string", "enum": ["HD", "FULL_HD"], "description": "Resolution." },
+        "durationSec": { "type": "integer", "description": "Total duration in seconds." },
+        "sceneCount": { "type": "integer", "description": "Number of scenes exported." },
+        "exportType": { "type": "string", "enum": ["STORYBOARD_JSON", "SCRIPT_TXT", "MP4_PENDING"], "description": "Type of export." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "projectId", "projectTitle", "formatLabel", "aspectRatio",
+        "resolution", "durationSec", "sceneCount", "exportType", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CartoonProject" },
+      "description": "User-owned cartoon storyboard projects."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/SavedCharacter" },
+      "description": "User-owned custom animal characters."
+    },
+    "/users/{userId}/backgrounds/{backgroundId}": {
+      "schema": { "$ref": "#/entities/SavedBackground" },
+      "description": "User-owned custom environmental backgrounds."
+    },
+    "/users/{userId}/exports/{exportId}": {
+      "schema": { "$ref": "#/entities/ExportRecord" },
+      "description": "User-owned export and download history."
+    }
+  }
+}

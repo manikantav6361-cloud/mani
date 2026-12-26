@@ -1,0 +1,258 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        isNonEmptyString(data.displayName, 1, 80) &&
+        isNonEmptyString(data.preferredLanguage, 2, 30) &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCartoonProject(data, userId) {
+      return data.userId == userId &&
+        isNonEmptyString(data.title, 1, 120) &&
+        isBoundedString(data.synopsis, 500) &&
+        isBoundedString(data.prompt, 3000) &&
+        isBoundedString(data.originalScript, 20000) &&
+        data.mode in ['PROMPT', 'SCRIPT'] &&
+        isNonEmptyString(data.style, 1, 60) &&
+        data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+        data.resolution in ['HD', 'FULL_HD'] &&
+        data.targetDurationSec is int && data.targetDurationSec >= 10 && data.targetDurationSec <= 600 &&
+        isNonEmptyString(data.language, 1, 40) &&
+        isNonEmptyString(data.voiceStyle, 1, 60) &&
+        isNonEmptyString(data.musicMood, 1, 60) &&
+        isNonEmptyString(data.environmentSound, 1, 60) &&
+        data.status in ['DRAFT', 'STORYBOARD_READY', 'EXPORTED'] &&
+        data.characterNames is list && data.characterNames.size() <= 12 &&
+        (data.characterNames.size() == 0 || data.characterNames[0] is string) &&
+        isNonEmptyString(data.backgroundCategory, 1, 40) &&
+        isNonEmptyString(data.backgroundName, 1, 80) &&
+        isNonEmptyString(data.timeOfDay, 1, 40) &&
+        isNonEmptyString(data.weather, 1, 40) &&
+        data.subtitlesEnabled is bool &&
+        isOptionalString(data, 'sampleArtworkKey', 60) &&
+        data.scenes is list && data.scenes.size() <= 20 &&
+        (data.scenes.size() == 0 || data.scenes[0] is map) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedCharacter(data, userId) {
+      return data.userId == userId &&
+        isNonEmptyString(data.name, 1, 60) &&
+        isNonEmptyString(data.species, 1, 40) &&
+        isNonEmptyString(data.colorHex, 4, 10) &&
+        isBoundedString(data.outfit, 80) &&
+        isBoundedString(data.accessory, 80) &&
+        isBoundedString(data.personality, 120) &&
+        data.voiceGender in ['MALE', 'FEMALE', 'ANIMAL'] &&
+        isNonEmptyString(data.voiceStyle, 1, 60) &&
+        (data.voicePitch is int || data.voicePitch is float) && data.voicePitch >= 0.5 && data.voicePitch <= 2.0 &&
+        isBoundedString(data.appearancePrompt, 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedBackground(data, userId) {
+      return data.userId == userId &&
+        isNonEmptyString(data.name, 1, 80) &&
+        data.category in ['NATURAL', 'HUMAN', 'FANTASY', 'CUSTOM'] &&
+        isBoundedString(data.description, 500) &&
+        isNonEmptyString(data.timeOfDay, 1, 40) &&
+        isNonEmptyString(data.weather, 1, 40) &&
+        isNonEmptyString(data.accentColorHex, 4, 10) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExportRecord(data, userId) {
+      return data.userId == userId &&
+        isNonEmptyString(data.projectId, 1, 128) &&
+        isNonEmptyString(data.projectTitle, 1, 120) &&
+        isNonEmptyString(data.formatLabel, 1, 40) &&
+        data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+        data.resolution in ['HD', 'FULL_HD'] &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 3600 &&
+        data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 100 &&
+        data.exportType in ['STORYBOARD_JSON', 'SCRIPT_TXT', 'MP4_PENDING'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTION MATCH BLOCKS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'preferredLanguage', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User-scoped Cartoon Projects
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'synopsis', 'prompt', 'originalScript', 'mode',
+            'style', 'aspectRatio', 'resolution', 'targetDurationSec', 'language',
+            'voiceStyle', 'musicMood', 'environmentSound', 'status', 'characterNames',
+            'backgroundCategory', 'backgroundName', 'timeOfDay', 'weather',
+            'subtitlesEnabled', 'scenes', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'synopsis', 'prompt', 'originalScript', 'mode',
+            'style', 'aspectRatio', 'resolution', 'targetDurationSec', 'language',
+            'voiceStyle', 'musicMood', 'environmentSound', 'status', 'characterNames',
+            'backgroundCategory', 'backgroundName', 'timeOfDay', 'weather',
+            'subtitlesEnabled', 'sampleArtworkKey', 'scenes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidCartoonProject(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidCartoonProject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'synopsis', 'prompt', 'originalScript', 'mode',
+            'style', 'aspectRatio', 'resolution', 'targetDurationSec', 'language',
+            'voiceStyle', 'musicMood', 'environmentSound', 'status', 'characterNames',
+            'backgroundCategory', 'backgroundName', 'timeOfDay', 'weather',
+            'subtitlesEnabled', 'sampleArtworkKey', 'scenes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      // User-scoped Saved Animal Characters
+      match /characters/{characterId} {
+        allow get: if isOwner(userId) && isValidId(characterId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(characterId) &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'species', 'colorHex', 'outfit', 'accessory',
+            'personality', 'voiceGender', 'voiceStyle', 'voicePitch',
+            'appearancePrompt', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'species', 'colorHex', 'outfit', 'accessory',
+            'personality', 'voiceGender', 'voiceStyle', 'voicePitch',
+            'appearancePrompt', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSavedCharacter(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(characterId) &&
+          isValidSavedCharacter(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'species', 'colorHex', 'outfit', 'accessory',
+            'personality', 'voiceGender', 'voiceStyle', 'voicePitch',
+            'appearancePrompt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(characterId);
+      }
+
+      // User-scoped Saved Environmental Backgrounds
+      match /backgrounds/{backgroundId} {
+        allow get: if isOwner(userId) && isValidId(backgroundId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(backgroundId) &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'category', 'description', 'timeOfDay',
+            'weather', 'accentColorHex', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'category', 'description', 'timeOfDay',
+            'weather', 'accentColorHex', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSavedBackground(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(backgroundId) &&
+          isValidSavedBackground(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'description', 'timeOfDay',
+            'weather', 'accentColorHex', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(backgroundId);
+      }
+
+      // User-scoped Export / Download History (append-only + delete)
+      match /exports/{exportId} {
+        allow get: if isOwner(userId) && isValidId(exportId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(exportId) &&
+          incoming().keys().hasAll([
+            'userId', 'projectId', 'projectTitle', 'formatLabel', 'aspectRatio',
+            'resolution', 'durationSec', 'sceneCount', 'exportType', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'projectTitle', 'formatLabel', 'aspectRatio',
+            'resolution', 'durationSec', 'sceneCount', 'exportType', 'createdAt'
+          ]) &&
+          isValidExportRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(exportId);
+      }
+    }
+  }
+}

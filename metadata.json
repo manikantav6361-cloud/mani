@@ -1,0 +1,6 @@
+{
+  "name": "WildToon AI",
+  "description": "Create animated animal cartoon videos from prompts or scripts with custom characters, environments, AI storyboards, and voiceovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
